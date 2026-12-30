@@ -1,0 +1,42 @@
+name: Mac terminal check
+on:
+  push:
+    branches: [mac-terminal-check-c]
+permissions:
+  contents: read
+jobs:
+  terminal:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_OUTPUT_CACHE: '0'
+      ORCA_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: |
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD^)" = 0c1bd1d80ae75cf289256eebdb41daf76d56730d
+          cp -R terminal-check "$RUNNER_TEMP/check"
+          mkdir "$RUNNER_TEMP/results"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: electron
+          cache-pnpm-store: 'false'
+          persist-native-cache: 'false'
+      - name: Prepare builds
+        run: bash "$RUNNER_TEMP/check/build.sh" 0275bf093949365dfa05d8dc9b1b5304495b83ec 0c1bd1d80ae75cf289256eebdb41daf76d56730d
+      - name: Check terminals
+        env:
+          FIXTURE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        timeout-minutes: 34
+        run: bash "$RUNNER_TEMP/check/run.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terminal-results
+          path: ${{ runner.temp }}/results
+          retention-days: 2
